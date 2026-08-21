@@ -44,10 +44,7 @@
         </van-dialog>
     </div>
 </template>
-
 <script>
-const bridge = window.bridge;
-
 export default {
     name: 'FilesPage',
     data() {
@@ -74,9 +71,11 @@ export default {
         },
         refreshList() {
             this.loading = true;
-            bridge.fileUtil.list(this.currentPath).then((items) => {
+            $autojs.invoke('fs-list', { path: this.currentPath }).then((items) => {
                 this.items = items || [];
-            }).finally(() => {
+            }).catch(() => {
+                this.items = [];
+            }).then(() => {
                 this.loading = false;
             });
         },
@@ -85,32 +84,27 @@ export default {
                 this.currentPath = item.path;
                 this.refreshList();
             } else {
-                bridge.fileUtil.read(item.path).then((content) => {
+                $autojs.invoke('fs-read', { path: item.path }).then((content) => {
                     this.fileContent = content != null ? content : '无法读取 (可能是二进制文件)';
                     this.showContentDialog = true;
                 });
             }
         },
         goUp() {
-            // 尝试向上一级
             const idx = this.currentPath.lastIndexOf('/');
-            if (idx <= 0) {
-                this.currentPath = '';
-            } else {
-                this.currentPath = this.currentPath.substring(0, idx);
-            }
+            this.currentPath = (idx <= 0) ? '' : this.currentPath.substring(0, idx);
             this.refreshList();
         },
         createFile() {
             if (!this.newFileName) {
-                bridge.app.toast('请输入文件名');
+                $autojs.invoke('toast-log', '请输入文件名');
                 return;
             }
             const target = this.currentPath
                 ? `${this.currentPath}/${this.newFileName}`
                 : this.newFileName;
-            bridge.fileUtil.write(target, this.newFileContent).then((ok) => {
-                bridge.app.toast(ok ? '文件已创建' : '创建失败');
+            $autojs.invoke('fs-write', { path: target, content: this.newFileContent }).then((ok) => {
+                $autojs.invoke('toast-log', ok ? '文件已创建' : '创建失败');
                 if (ok) {
                     this.newFileName = '';
                     this.newFileContent = '';
@@ -119,8 +113,8 @@ export default {
             });
         },
         removeItem(item) {
-            bridge.fileUtil.remove(item.path).then((ok) => {
-                bridge.app.toast(ok ? `已删除 ${item.name}` : '删除失败');
+            $autojs.invoke('fs-remove', { path: item.path }).then((ok) => {
+                $autojs.invoke('toast-log', ok ? `已删除 ${item.name}` : '删除失败');
                 this.refreshList();
             });
         },
@@ -134,7 +128,6 @@ function formatSize(bytes) {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 </script>
-
 <style>
 .content-preview {
     width: 90%;

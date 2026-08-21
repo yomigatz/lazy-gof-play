@@ -32,10 +32,7 @@
         </van-cell-group>
     </div>
 </template>
-
 <script>
-const bridge = window.bridge;
-
 export default {
     name: 'LogPage',
     data() {
@@ -49,26 +46,26 @@ export default {
     },
     methods: {
         refresh() {
-            bridge.log.list().then((files) => {
+            $autojs.invoke('log-list').then((files) => {
                 this.logFiles = files || [];
-                return bridge.log.read();
+                return $autojs.invoke('log-read', null);
             }).then((content) => {
                 this.logContent = content || '';
             });
         },
         openConsole() {
-            bridge.log.openConsole();
+            $autojs.invoke('open-log-console');
         },
         readFile(name) {
-            bridge.log.read(name).then((content) => {
+            $autojs.invoke('log-read', name).then((content) => {
                 this.logContent = content || '';
             });
         },
         clearAll() {
-            bridge.log.clear().then(() => {
+            $autojs.invoke('log-clear').then(() => {
                 this.logContent = '';
                 this.logFiles = [];
-                bridge.app.toast('日志已清空');
+                $autojs.invoke('toast-log', '日志已清空');
             });
         },
     },

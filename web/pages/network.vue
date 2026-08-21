@@ -5,7 +5,7 @@
 
             <van-cell title="请求方法">
                 <template #right-icon>
-                    <van-radio-group v-model="method" direction="horizontal" @change="onMethodChange">
+                    <van-radio-group v-model="method" direction="horizontal">
                         <van-radio name="get" style="margin-right: 12px;">GET</van-radio>
                         <van-radio name="post" style="margin-right: 12px;">POST(表单)</van-radio>
                         <van-radio name="postJSON">POST(JSON)</van-radio>
@@ -27,16 +27,13 @@
                 <van-cell :title="'状态码: ' + result.statusCode"
                           :value="result.ok ? '成功' : '失败'"
                           :value-style="result.ok ? 'color:#07c160;' : 'color:#ee0a24;'"/>
-                <van-field label="body" type="textarea" rows="8" readonly :value="bodyText"/>
+                <van-field label="body" type="textarea" rows="10" readonly :value="bodyText"/>
                 <van-cell v-if="result.error" :title="'错误: ' + result.error"/>
             </template>
         </van-cell-group>
     </div>
 </template>
-
 <script>
-const bridge = window.bridge;
-
 export default {
     name: 'NetworkPage',
     data() {
@@ -50,48 +47,57 @@ export default {
         };
     },
     methods: {
-        onMethodChange(value) {
-            this.method = value;
-        },
-        async doRequest() {
+        doRequest() {
             if (!this.url) {
-                bridge.app.toast('请输入 URL');
+                $autojs.invoke('toast-log', '请输入 URL');
                 return;
             }
             this.loading = true;
             this.result = null;
-            try {
-                let res;
-                if (this.method === 'get') {
-                    res = await bridge.httpClient.get(this.url);
-                } else if (this.method === 'post') {
-                    let formData = this.body;
-                    // 允许输入 JSON 字符串, 自动解析为表单对象
-                    if (typeof formData === 'string' && formData.trim().charAt(0) === '{') {
-                        try {
-                            formData = JSON.parse(formData);
-                        } catch (e) {
-                            /* 保持字符串 */
-                        }
-                    }
-                    res = await bridge.httpClient.post(this.url, formData);
-                } else {
-                    let jsonBody;
+            this.bodyText = '';
+
+            let args = { url: this.url, method: this.method };
+            if (this.method === 'get') {
+                // GET: 可选 query 参数
+                if (this.body) {
                     try {
-                        jsonBody = this.body ? JSON.parse(this.body) : {};
+                        args.params = JSON.parse(this.body);
                     } catch (e) {
-                        jsonBody = this.body;
+                        $autojs.invoke('toast-log', 'GET 参数需为 JSON 对象');
+                        this.loading = false;
+                        return;
                     }
-                    res = await bridge.httpClient.postJSON(this.url, jsonBody);
                 }
+            } else if (this.method === 'post') {
+                args.data = this.body || {};
+                args.dataType = 'form';
+                this._tryParseData(args);
+            } else {
+                args.data = this.body || {};
+                args.dataType = 'json';
+                this._tryParseData(args);
+            }
+
+            $autojs.invoke('http-request', args).then((res) => {
                 this.result = res;
-                this.bodyText = typeof res.body === 'string' ? res.body : JSON.stringify(res.body, null, 2);
-                bridge.log.info(`HTTP ${this.method} ${this.url} -> ${res.statusCode}`);
-            } catch (e) {
-                this.result = { ok: false, statusCode: null, body: null, error: String(e) };
+                this.bodyText = (typeof res.body === 'string')
+                    ? res.body
+                    : JSON.stringify(res.body, null, 2);
+            }).catch((err) => {
+                this.result = { ok: false, statusCode: null, body: null, error: String(err) };
                 this.bodyText = '';
-            } finally {
+            }).then(() => {
                 this.loading = false;
+            });
+        },
+        // 若请求体是 JSON 字符串则解析为对象
+        _tryParseData(args) {
+            if (typeof args.data === 'string' && args.data.trim().charAt(0) === '{') {
+                try {
+                    args.data = JSON.parse(args.data);
+                } catch (e) {
+                    // 保持字符串
+                }
             }
         },
     },
