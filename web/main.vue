@@ -3,6 +3,12 @@
         <van-nav-bar title="Gof-play 脚手架"/>
 
         <van-tabs v-model="activeTab">
+            <van-tab title="脚本">
+                <script-page/>
+            </van-tab>
+            <van-tab title="调试">
+                <debug-page/>
+            </van-tab>
             <van-tab title="首页">
                 <home-page/>
             </van-tab>
@@ -24,6 +30,8 @@ import HomePage from './pages/home.vue';
 import NetworkPage from './pages/network.vue';
 import LogPage from './pages/log.vue';
 import FilesPage from './pages/files.vue';
+import ScriptPage from './pages/script.vue';
+import DebugPage from './pages/debug.vue';
 
 export default {
     name: 'AppShell',
@@ -37,6 +45,8 @@ export default {
         NetworkPage,
         LogPage,
         FilesPage,
+        ScriptPage,
+        DebugPage,
     },
 };
 </script>

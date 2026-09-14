@@ -11,6 +11,7 @@ const Log = require('./log-util');
 const Store = require('./store');
 const FileUtil = require('./file-util');
 const HttpClient = require('./http-client');
+const GameRunner = require('./game-runner');
 
 function run() {
     // 初始化后端工具
@@ -101,6 +102,47 @@ function run() {
         })
         .handle('storage-keys', (event) => {
             return Store.keys();
+        })
+        // ---------------- 游戏脚本控制 ----------------
+        .handle('game-list', (event) => {
+            return GameRunner.listGames();
+        })
+        .handle('game-tasks', (event, args) => {
+            return GameRunner.listTasks(args && args.game);
+        })
+        .handle('game-start', (event, args) => {
+            return GameRunner.start(args);
+        })
+        .handle('game-stop', (event) => {
+            return GameRunner.stop();
+        })
+        .handle('game-pause', (event) => {
+            return GameRunner.pause();
+        })
+        .handle('game-resume', (event) => {
+            return GameRunner.resume();
+        })
+        .handle('game-status', (event) => {
+            return GameRunner.status();
+        })
+        .handle('game-clear-logs', (event) => {
+            return GameRunner.clearLogs();
+        })
+        // ---------------- 调试面板 ----------------
+        .handle('debug-snapshot', (event) => {
+            return GameRunner.debugSnapshot();
+        })
+        .handle('debug-identify', (event, args) => {
+            return GameRunner.debugIdentify(args && args.game);
+        })
+        .handle('debug-identify-base64', (event, args) => {
+            return GameRunner.debugIdentifyBase64(args && args.game, args && args.image);
+        })
+        .handle('debug-tap', (event, args) => {
+            return GameRunner.debugTap(args);
+        })
+        .handle('debug-find-image', (event, args) => {
+            return GameRunner.debugFindImage(args);
         })
         // ---------------- 其它 ----------------
         .handle('open-log-console', (event) => {
