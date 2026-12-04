@@ -129,8 +129,8 @@ function run() {
             return GameRunner.clearLogs();
         })
         // ---------------- 调试面板 ----------------
-        .handle('debug-snapshot', (event) => {
-            return GameRunner.debugSnapshot();
+        .handle('debug-snapshot', (event, args) => {
+            return GameRunner.debugSnapshot(args);
         })
         .handle('debug-identify', (event, args) => {
             return GameRunner.debugIdentify(args && args.game);
@@ -143,6 +143,18 @@ function run() {
         })
         .handle('debug-find-image', (event, args) => {
             return GameRunner.debugFindImage(args);
+        })
+        .handle('debug-crop-save', (event, args) => {
+            return GameRunner.debugCropSave(args);
+        })
+        .handle('debug-dump-nodes', (event, args) => {
+            return GameRunner.debugDumpNodes(args);
+        })
+        .handle('debug-sample-at', (event, args) => {
+            return GameRunner.debugSampleAt(args);
+        })
+        .handle('debug-scan-popups', (event, args) => {
+            return GameRunner.debugScanPopups(args);
         })
         // ---------------- 其它 ----------------
         .handle('open-log-console', (event) => {

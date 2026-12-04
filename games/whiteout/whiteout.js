@@ -25,6 +25,13 @@ global.__WPages = _pages;
 const _flows = require('./flows');
 global.__WFlows = _flows;
 
+const _popups = require('./popups');
+global.__WPopups = _popups;
+
+// 任务共用前置 (读取上面的 global, 必须在它们注入之后 require)
+const _common = require('./common');
+global.__WCommon = _common;
+
 const _daily = require('./tasks/daily');
 const _intel = require('./tasks/intel');
 
@@ -45,6 +52,8 @@ module.exports = {
     pages: _pages,
     // 流程定义
     flows: _flows,
+    // 弹窗规则 (供调试面板扫描 / 任务清理使用)
+    popups: _popups,
 
     /**
      * 返回任务清单 (用于前端展示)

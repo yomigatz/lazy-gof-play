@@ -1,54 +1,151 @@
 <html>
 
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+    <title>Gof-play</title>
+    <link rel="stylesheet" href="https://unpkg.com/vant@2.12/lib/index.css"/>
+    <style>
+        /* 全局兜底: 防止任何元素把页面撑宽导致横向滚动 */
+        html, body {
+            width: 100%;
+            max-width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        #app {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden;
+            box-sizing: border-box;
+        }
+        #app * {
+            box-sizing: border-box;
+        }
+        img {
+            max-width: 100%;
+        }
+        /* 首屏占位: CDN 脚本要下载、6 个 .vue 要编译, 这期间先给点反馈, 免得看着像白屏 */
+        .boot {
+            padding: 28px 20px;
+            font-size: 14px;
+            line-height: 1.7;
+            color: #969799;
+            text-align: center;
+        }
+        .boot-title {
+            margin-bottom: 6px;
+            font-size: 16px;
+            color: #323233;
+        }
+        .boot-err {
+            color: #ee0a24;
+            word-break: break-all;
+        }
+    </style>
+</head>
+
 <body>
-<div id="app"></div>
-<link rel="stylesheet" href="https://unpkg.com/vant@2.12/lib/index.css"/>
+<div id="app">
+    <div class="boot">
+        <div class="boot-title">Gof-play 正在加载…</div>
+        <div class="boot-tip" id="boot-tip">首次运行需联网下载 vue / vant, 之后会快很多</div>
+    </div>
+</div>
 
 <script src="https://unpkg.com/vue@2.6/dist/vue.min.js"></script>
 <script src="https://unpkg.com/vue3-sfc-loader@0.8.4/dist/vue2-sfc-loader.js"></script>
 <script src="https://unpkg.com/vant@2.12/lib/vant.min.js"></script>
 <script src="autojs://sdk/v1.js"></script>
 <script>
-    let { loadModule, vueVersion } = window['vue2-sfc-loader'];
-    let options = {
-        moduleCache: {
-            vue: Vue,
-            myData: {
-                vueVersion,
+    // ---- 启动自检: 加载失败必须能说出原因, 不能静默白屏 ----
+    // (手机上最可能失败的是 CDN: unpkg 不通 → vue/vant 全 undefined → 整页空白)
+    const bootTip = document.getElementById('boot-tip');
+    const bootT0 = Date.now();
+    const bootMs = () => '+' + (Date.now() - bootT0) + 'ms';
+    let appMounted = false;
+    function bootFail(title, detail) {
+        console.error('[boot ' + bootMs() + '] ' + title + ': ' + detail);
+        if (appMounted || !bootTip) return;   // 挂载后就别再动 DOM, 免得把已经出来的界面搞坏
+        bootTip.className = 'boot-tip boot-err';
+        bootTip.textContent = title + '：' + detail;
+    }
+    window.addEventListener('error', (e) => {
+        bootFail('页面脚本出错', (e.message || '') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0));
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+        bootFail('页面异步任务失败', (e.reason && e.reason.stack) || String(e.reason));
+    });
+
+    const sfcLoader = window['vue2-sfc-loader'];
+    // 用 typeof 取值: CDN 脚本没加载出来时, 裸写 Vue 会直接抛 ReferenceError 把自检自己搞崩
+    const VueCtor = typeof Vue === 'undefined' ? null : Vue;
+    const hasVant = typeof vant !== 'undefined';
+    console.log('[boot ' + bootMs() + '] CDN: vue=' + (VueCtor ? 'ok' : '缺失') + ' vant=' + (hasVant ? 'ok' : '缺失') + ' loader=' + (sfcLoader ? 'ok' : '缺失'));
+
+    if (!VueCtor || !sfcLoader) {
+        bootFail('CDN 没加载成功', 'vue / vant / vue2-sfc-loader 需从 unpkg 联网下载, 请检查网络后重新运行');
+    } else {
+        let { loadModule, vueVersion } = sfcLoader;
+        let options = {
+            moduleCache: {
+                vue: VueCtor,
+                myData: {
+                    vueVersion,
+                },
             },
-        },
-        async getFile(url) {
-            let getContentData;
-            if (typeof $autojs !== 'undefined') {
-                let res = await $autojs.invoke('fetch', { path: url });
-                getContentData = (asBinary) => asBinary ? str2ab(res) : res;
-            } else {
-                let res = await fetch(url);
-                if (!res.ok) {
-                    throw Object.assign(new Error(res.statusText + ' ' + url), { res });
+            async getFile(url) {
+                let getContentData;
+                if (typeof $autojs !== 'undefined') {
+                    let res;
+                    try {
+                        res = await $autojs.invoke('fetch', { path: url });
+                    } catch (err) {
+                        // 把出错的文件名塞进 message: 外层 catch 只显示 message, 否则不知道是哪个 .vue 挂了
+                        console.error('[boot] 读取 ' + url + ' 失败: ' + err);
+                        throw new Error('读取 ' + url + ' 失败 — ' + err);
+                    }
+                    getContentData = (asBinary) => asBinary ? str2ab(res) : res;
+                } else {
+                    let res = await fetch(url);
+                    if (!res.ok) {
+                        throw Object.assign(new Error(res.statusText + ' ' + url), { res });
+                    }
+                    getContentData = (asBinary) => asBinary ? res.arrayBuffer() : res.text();
                 }
-                getContentData = (asBinary) => asBinary ? res.arrayBuffer() : res.text();
-            }
-            return {
-                getContentData,
-            };
+                return {
+                    getContentData,
+                };
 
-            function str2ab(str) {
-                let buf = new ArrayBuffer(str.length * 2); // 2 bytes for each char
-                let bufView = new Uint16Array(buf);
-                for (let i = 0, strLen = str.length; i < strLen; i++) {
-                    bufView[i] = str.charCodeAt(i);
+                function str2ab(str) {
+                    let buf = new ArrayBuffer(str.length * 2); // 2 bytes for each char
+                    let bufView = new Uint16Array(buf);
+                    for (let i = 0, strLen = str.length; i < strLen; i++) {
+                        bufView[i] = str.charCodeAt(i);
+                    }
+                    return buf;
                 }
-                return buf;
-            }
-        },
-        addStyle() {
-            /* unused here */
-        },
-    };
+            },
+            // vue2-sfc-loader 只会通过这里把 .vue 内 <style> 注入文档, 写成空实现会静默丢弃所有组件样式
+            addStyle(css) {
+                const style = document.createElement('style');
+                style.textContent = css;
+                document.head.appendChild(style);
+            },
+        };
 
-    loadModule('/main.vue', options)
-        .then(component => new Vue(component).$mount('#app'));
+        console.log('[boot ' + bootMs() + '] 开始编译 main.vue (含 6 个页面, 首次需要几秒)');
+        loadModule('/main.vue', options)
+            .then(component => {
+                new Vue(component).$mount('#app');
+                appMounted = true;
+                console.log('[boot ' + bootMs() + '] 界面挂载完成');
+            })
+            .catch(err => {
+                bootFail('界面加载失败', (err && err.message) || String(err));
+            });
+    }
 </script>
 </body>
 

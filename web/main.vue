@@ -1,5 +1,5 @@
 <template>
-    <van-row>
+    <div class="app-shell">
         <van-nav-bar title="Gof-play 脚手架"/>
 
         <van-tabs v-model="activeTab">
@@ -22,8 +22,8 @@
                 <files-page/>
             </van-tab>
         </van-tabs>
-    </van-row>
-            </template>
+    </div>
+</template>
 <script>
 // 页面组件由 vue2-sfc-loader 递归加载
 import HomePage from './pages/home.vue';
@@ -50,4 +50,21 @@ export default {
     },
 };
 </script>
+
+<style>
+.app-shell {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+/* 防止 Vant 组件内容把页面撑宽 */
+.app-shell .van-tabs,
+.app-shell .van-tab__pane,
+.app-shell .van-nav-bar {
+    max-width: 100%;
+}
+.app-shell .van-tab__pane {
+    overflow-x: hidden;
+}
+</style>
 
